@@ -391,7 +391,7 @@ enum CursorRender {
 
     /// Re-encode `raw` into `out` with the pointer drawn in. Same size, codec and bitrate; audio copied.
     /// Streams frame by frame; returns the seconds it took.
-    static func render(raw: URL, out: URL, painter: CursorPainter, bitrate: Double, codec: String) throws -> Double {
+    static func render(raw: URL, out: URL, painter: CursorPainter, bitrate: Double, codec: String, quality: Double? = nil) throws -> Double {
         let began = Date()
         let asset = AVURLAsset(url: raw)
         let videoTracks = asset.tracks(withMediaType: .video)
@@ -416,8 +416,13 @@ enum CursorRender {
 
         let type: AVFileType = out.pathExtension.lowercased() == "mov" ? .mov : .mp4
         let writer = try AVAssetWriter(outputURL: out, fileType: type)
-        let vin = AVAssetWriterInput(mediaType: .video, outputSettings: Recorder.videoSettings(
-            width: painter.width, height: painter.height, bitrate: bitrate, fps: painter.fps, codec: codec))
+        var settings = Recorder.videoSettings(width: painter.width, height: painter.height, bitrate: bitrate,
+                                              fps: painter.fps, codec: codec, quality: quality)
+        if quality != nil && !writer.canApply(outputSettings: settings, forMediaType: .video) {
+            settings = Recorder.videoSettings(width: painter.width, height: painter.height, bitrate: bitrate * 1.2,
+                                              fps: painter.fps, codec: codec)
+        }
+        let vin = AVAssetWriterInput(mediaType: .video, outputSettings: settings)
         vin.expectsMediaDataInRealTime = false
         writer.add(vin)
 

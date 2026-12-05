@@ -1,6 +1,6 @@
 ---
 name: agentrecord
-description: Record your Mac's screen or take a screenshot from the command line without getting in your way (full display, one window or chosen apps), 1080p H.264 with a big smooth pointer and click rings, saved to Downloads with a short name that says what it shows. Use whenever a task needs a screen recording or a real-screen screenshot on the Mac (demos, how-to videos, bug reports, recording an app or web page).
+description: Record your Mac's screen or take a screenshot from the command line without getting in your way (full display, one window or chosen apps), at full screen resolution with a big smooth pointer and click rings, saved to Downloads with a short name that says what it shows. Use whenever a task needs a screen recording or a real-screen screenshot on the Mac (demos, how-to videos, bug reports, recording an app or web page).
 ---
 
 # agentrecord: screen recordings and screenshots on your Mac
@@ -65,9 +65,9 @@ A window on another Space or minimized can't be captured; the error says so.
 
 ## Settings and quality
 
-- `agentrecord settings` shows the defaults (folder ~/Downloads, 1080p, 30 fps, H.264, big pointer,
-  clicks on...). Don't change settings unless the user asks; use flags for one recording instead.
-- `-q 720p|1080p|1440p|4k|native` (never upscales), `--fps 60` for smooth scrolling, `--codec hevc` for
+- `agentrecord settings` shows the defaults (folder ~/Downloads, native resolution, 30 fps, H.264, big pointer,
+  clicks on...). Native resolution is the default: keep it, edits scale down later. Don't change settings unless the user asks; use flags for one recording instead.
+- `-q native|4k|1440p|1080p|720p` (native is the default, never upscales), `--fps 60` for smooth scrolling, `--codec hevc` for
   smaller files, `--size 1920x1080` for an exact frame.
 - `--audio` for system sound, `--mic` for the microphone (separate track, macOS 15+).
 
@@ -81,4 +81,4 @@ the same list; a click there copies the file.
 - One recording per take; stop it before starting the next unless you mean to run two.
 - Don't move the user's mouse or bring windows to the front to record them: `--window` records covered windows.
 - If `start` fails, read the `error` and the `log` file it names; don't retry blindly.
-- Memory is ~50-150 MB while recording; disk is ~90 MB/min at 1080p30.
+- Memory is ~50-150 MB while recording; disk is about 25 to 150 MB/min at native 30 fps, depending on how much moves.

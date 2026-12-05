@@ -116,8 +116,10 @@ final class RecordRun {
             $0.target = rec.target.description
             $0.size = "\(rec.width)x\(rec.height)"
             $0.fps = options.fps
-            $0.codec = options.codec
+            $0.codec = rec.codec
             $0.bitrateMbps = (rec.bitrate / 100_000).rounded() / 10
+            $0.quality = rec.quality
+            $0.note = rec.codecNote
             $0.cursor = options.cursor
         }
 
@@ -211,14 +213,15 @@ final class RecordRun {
         let painter = CursorPainter(track: tracker, startHost: startHost, duration: seconds, fps: options.fps,
                                     width: rec.width, height: rec.height, area: rec.target.isWindow ? nil : area,
                                     clicks: options.clicks)
-        let bitrate = rec.bitrate, codec = options.codec
+        let bitrate = rec.bitrate, codec = rec.codec
+        let quality: Double? = rec.quality == nil ? nil : Recorder.renderQuality
         DispatchQueue.global(qos: .userInitiated).async {
             let tmp = final.deletingLastPathComponent().appendingPathComponent(".\(final.deletingPathExtension().lastPathComponent).render.\(final.pathExtension)")
             try? FileManager.default.removeItem(at: tmp)
             var renderSeconds: Double? = nil
             var renderError: String? = nil
             do {
-                renderSeconds = try CursorRender.render(raw: raw, out: tmp, painter: painter, bitrate: bitrate, codec: codec)
+                renderSeconds = try CursorRender.render(raw: raw, out: tmp, painter: painter, bitrate: bitrate, codec: codec, quality: quality)
                 try FileManager.default.moveItem(at: tmp, to: final)
                 if ProcessInfo.processInfo.environment["AGENTRECORD_KEEP_TRACK"] == nil {
                     try? FileManager.default.removeItem(at: raw)
@@ -254,6 +257,7 @@ final class RecordRun {
                 $0.state = "done"
                 $0.seconds = (secs * 100).rounded() / 100
                 $0.fileMB = fileSizeMB($0.output)
+                if let mb = $0.fileMB, secs > 0 { $0.bitrateMbps = (mb * 8.388608 / secs * 10).rounded() / 10 }   // what it really came to
             case .failure(let e):
                 $0.state = "failed"
                 $0.error = "\(e)"

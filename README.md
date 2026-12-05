@@ -1,7 +1,7 @@
 # agentrecord
 
 Get clean screen recordings and screenshots of your Mac without stopping what you're doing. You (or
-your AI agent) run one command to start, one to stop, and a polished 1080p video lands in your
+your AI agent) run one command to start, one to stop, and a sharp, full-resolution video lands in your
 Downloads with a name that says what's in it: `onboarding-flow-demo-dec5-1502.mp4`. Nothing pops up,
 nothing steals focus, and the pointer comes out big and smooth, with a ring on every click.
 
@@ -12,7 +12,8 @@ nothing steals focus, and the pointer comes out big and smooth, with a ring on e
 - **Screenshots too:** same targets, same names, one flag to put the image on your clipboard.
 - **Always one click away:** a small menu bar item to record, take a screenshot, and copy any of your last
   8 files straight into Slack, Messages or Finder.
-- **Light:** hardware encoder, about 50 to 150 MB of memory while recording, ~20 MB for the menu bar item.
+- **Sharp text:** every screen pixel by default (3456x2234 on a 16" MacBook Pro), at a constant high quality.
+- **Light:** hardware encoder, about 5% CPU and 50 to 150 MB of memory while recording, ~20 MB for the menu bar item.
 - **Safe with long takes:** if anything crashes, the file stays playable up to its last few seconds.
 
 ## Install
@@ -117,7 +118,7 @@ agentrecord settings reset            # back to defaults (or: reset fps)
 | Setting | Default | What it does |
 | --- | --- | --- |
 | folder | ~/Downloads | where recordings and screenshots are saved |
-| quality | 1080p | 720p, 1080p, 1440p, 4k or native (never upscales) |
+| quality | native | native (every screen pixel), 4k, 1440p, 1080p or 720p (never upscales) |
 | fps | 30 | 1 to 120, 60 for smooth scrolling |
 | codec | h264 | h264 plays everywhere, hevc makes smaller files |
 | cursor | big | big, normal or off |
@@ -130,10 +131,12 @@ Flags win for one recording (`--fps 60`, `--cursor normal`, `--audio`...).
 
 ## Quality
 
-The preset sets the short side of the video (1080p = 1080 px) and never upscales: a 16:10 MacBook screen at
-1080p comes out 1670x1080, a portrait window 1080 px wide. Use `--size 1920x1080` for an exact frame (the
-screen is fitted inside with black bars). The default bitrate is about 11 Mbps at 1080p30 H.264 and about
-50 Mbps at 4K30; set your own with `--bitrate`.
+By default you get every pixel of your screen (native), so small text stays readable when you zoom in later.
+The encoder keeps a constant high quality instead of a fixed bitrate: a still screen costs a few Mbps, busy
+scrolling more, and text never smears. A smaller preset sets the short side of the video (1080p = 1080 px) and
+never upscales: a 16:10 MacBook screen at 1080p comes out 1670x1080. Use `--size 1920x1080` for an exact frame
+(the screen is fitted inside with black bars), or `--bitrate MBPS` for a fixed bitrate. Screens wider than
+4096 px (5K, 6K) are recorded in HEVC, since H.264 hardware stops there; the JSON says so in `note`.
 
 When nothing on screen changes, macOS sends no new frames; agentrecord repeats the last one so the file keeps
 a constant frame rate and edits cleanly. If the Mac sleeps mid-recording, the file gets a jump instead of

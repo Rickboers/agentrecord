@@ -269,7 +269,7 @@ final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
             b.attributedTitle = title
             b.toolTip = "agentrecord: recording " + active.map { $0.target.isEmpty ? "…" : $0.target }.joined(separator: ", ")
         } else {
-            b.image = symbol(busy == nil ? "record.circle" : "ellipsis.circle", "agentrecord")
+            b.image = busy == nil ? Self.idleIcon : symbol("ellipsis.circle", "agentrecord")
             b.title = ""
             b.toolTip = lastError.map { "agentrecord: \($0)" } ?? "agentrecord: click for recent recordings and screenshots"
         }
@@ -291,6 +291,22 @@ final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
         if active.contains(where: { !Sessions.alive($0.pid) }) { scan() }
         render()
     }
+
+    /// A screen with a record dot in it: tells agentrecord apart from the round icons around it.
+    /// Drawn as vectors, so it's crisp at any scale; a template, so it follows light and dark menu bars.
+    static let idleIcon: NSImage = {
+        let img = NSImage(size: NSSize(width: 20, height: 16), flipped: false) { _ in
+            NSColor.black.set()
+            let screen = NSBezierPath(roundedRect: NSRect(x: 1.25, y: 2.25, width: 17.5, height: 12.5), xRadius: 3, yRadius: 3)
+            screen.lineWidth = 1.5
+            screen.stroke()
+            NSBezierPath(ovalIn: NSRect(x: 6.5, y: 5, width: 7, height: 7)).fill()   // the record dot
+            return true
+        }
+        img.isTemplate = true
+        img.accessibilityDescription = "agentrecord"
+        return img
+    }()
 
     private func symbol(_ name: String, _ desc: String) -> NSImage? {
         let img = NSImage(systemSymbolName: name, accessibilityDescription: desc)?
@@ -466,7 +482,7 @@ final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
             m.addItem(i)
         }
         header("Quality")
-        for (t, v) in [("720p", "720p"), ("1080p", "1080p"), ("1440p", "1440p"), ("4K", "4k"), ("Native", "native")] { choice(t, "quality", v) }
+        for (t, v) in [("Native (sharpest)", "native"), ("4K", "4k"), ("1440p", "1440p"), ("1080p", "1080p"), ("720p", "720p")] { choice(t, "quality", v) }
         m.addItem(.separator())
         header("Frame rate")
         choice("30 fps", "fps", "30")

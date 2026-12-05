@@ -24,6 +24,8 @@ struct SessionState: Codable {
     var fileMB: Double?
     var peakMemoryMB: Double?
     var cursor: String?             // big | normal | off
+    var quality: Double?            // constant-quality level, when not a fixed bitrate
+    var note: String?               // e.g. switched to HEVC for a very large screen
     var renderSeconds: Double?      // time spent drawing in the big pointer
     var renderError: String?        // the render failed; the file is the recording without the big pointer
     var error: String?

@@ -19,7 +19,10 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     let options: RecordOptions
     let url: URL
     let width: Int, height: Int
-    let bitrate: Double
+    let bitrate: Double             // the target (ABR) or, in quality mode, the estimate it stays near
+    let codec: String               // what is really used (H.264 can't go past 4096 px; HEVC takes over)
+    let quality: Double?            // constant-quality mode (VideoToolbox), nil = average bitrate
+    var codecNote: String?
     private(set) var target: Target
 
     private let writeQueue = DispatchQueue(label: "agentrecord.write", qos: .userInitiated)
@@ -60,10 +63,24 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         w.movieFragmentInterval = CMTime(seconds: options.fragmentSeconds, preferredTimescale: 600)
         w.shouldOptimizeForNetworkUse = false
 
-        let videoSettings = Self.videoSettings(width: size.0, height: size.1, bitrate: rate, fps: options.fps, codec: options.codec)
+        // The H.264 hardware encoder stops at 4096 pixels a side (5K and 6K screens at native): use HEVC then.
+        var codec = options.codec
+        var note: String? = nil
+        if codec == "h264" && max(size.0, size.1) > 4096 {
+            codec = "hevc"
+            note = "H.264 can't encode \(size.0)x\(size.1), so this one is HEVC"
+        }
+        // Constant quality keeps small text sharp and costs little while the screen is still;
+        // a fixed bitrate is used when asked for (--bitrate) or when the encoder won't take it.
+        var quality: Double? = options.bitrateMbps == nil ? Self.recordQuality : nil
+        var videoSettings = Self.videoSettings(width: size.0, height: size.1, bitrate: rate, fps: options.fps, codec: codec, quality: quality)
+        if quality != nil && !w.canApply(outputSettings: videoSettings, forMediaType: .video) {
+            quality = nil
+            videoSettings = Self.videoSettings(width: size.0, height: size.1, bitrate: rate, fps: options.fps, codec: codec)
+        }
         let vin = AVAssetWriterInput(mediaType: .video, outputSettings: videoSettings)
         vin.expectsMediaDataInRealTime = true
-        guard w.canAdd(vin) else { throw CLIError("the encoder refused \(options.codec) at \(size.0)x\(size.1)") }
+        guard w.canAdd(vin) else { throw CLIError("the encoder refused \(codec) at \(size.0)x\(size.1)") }
         w.add(vin)
 
         var ain: AVAssetWriterInput? = nil
@@ -92,6 +109,9 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
         self.width = size.0
         self.height = size.1
         self.bitrate = rate
+        self.codec = codec
+        self.quality = quality
+        self.codecNote = note
         self.fps = Int32(options.fps)
         self.writer = w
         self.videoInput = vin
@@ -102,14 +122,17 @@ final class Recorder: NSObject, SCStreamOutput, SCStreamDelegate {
     }
 
     /// Hardware H.264/HEVC settings shared by the recorder and the pointer render.
-    static func videoSettings(width: Int, height: Int, bitrate: Double, fps: Int, codec: String) -> [String: Any] {
+    static let recordQuality = 0.8      // constant-quality level while recording
+    static let renderQuality = 0.85     // the pointer pass encodes once more, a notch higher so text stays crisp
+
+    static func videoSettings(width: Int, height: Int, bitrate: Double, fps: Int, codec: String, quality: Double? = nil) -> [String: Any] {
         let hevc = codec == "hevc"
         var compression: [String: Any] = [
-            AVVideoAverageBitRateKey: Int(bitrate),
             AVVideoExpectedSourceFrameRateKey: fps,
             AVVideoMaxKeyFrameIntervalDurationKey: 2,
             AVVideoAllowFrameReorderingKey: false,
         ]
+        if let quality { compression[AVVideoQualityKey] = quality } else { compression[AVVideoAverageBitRateKey] = Int(bitrate) }
         compression[AVVideoProfileLevelKey] = hevc
             ? (kVTProfileLevel_HEVC_Main_AutoLevel as String)
             : AVVideoProfileLevelH264HighAutoLevel

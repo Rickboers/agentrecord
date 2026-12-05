@@ -15,7 +15,7 @@ struct RecordOptions {
     var windowOf: String?           // one window of this app (largest, or matching --title)
     var title: String?
     var rect: CGRect?               // crop of the display, in points
-    var quality = "1080p"           // 720p | 1080p | 1440p | 4k | native
+    var quality = "native"          // native | 720p | 1080p | 1440p | 4k
     var size: (Int, Int)?           // exact output size, content letterboxed to fit
     var fps = 30
     var codec = "h264"              // h264 | hevc
@@ -67,11 +67,11 @@ struct RecordOptions {
                              e.g. onboarding-flow-demo-dec5-0750.mp4. Without it the name comes
                              from the app and window title, e.g. safari-pricing-dec5-0750.mp4
       -o, --output PATH      exact .mp4/.mov path (must not exist), or a folder for the automatic name
-      -q, --quality Q        720p | 1080p | 1440p | 4k | native  (never upscales)
+      -q, --quality Q        native (default, every screen pixel) | 720p | 1080p | 1440p | 4k  (never upscales)
       --size WxH             exact output size, content fitted with black bars
       --fps N                frames per second (60 for smooth scrolling)
       --codec C              h264 | hevc
-      --bitrate MBPS         video bitrate, default picked from size and fps
+      --bitrate MBPS         fixed video bitrate; by default the encoder keeps a constant high quality
       --duration SEC         stop by itself after SEC seconds
       --cursor STYLE         big (large, smooth pointer drawn in after recording), normal or off
       --no-cursor            same as --cursor off

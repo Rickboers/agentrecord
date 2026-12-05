@@ -11,7 +11,7 @@ enum Settings {
 
     static let keys: [Key] = [
         Key(name: "folder", defaultValue: "~/Downloads", meaning: "where recordings are saved"),
-        Key(name: "quality", defaultValue: "1080p", meaning: "video size: 720p, 1080p, 1440p, 4k or native (never upscales)"),
+        Key(name: "quality", defaultValue: "native", meaning: "video size: native (every screen pixel, sharpest), 720p, 1080p, 1440p or 4k"),
         Key(name: "fps", defaultValue: "30", meaning: "frames per second, 1 to 120 (60 for smooth scrolling)"),
         Key(name: "codec", defaultValue: "h264", meaning: "h264 plays everywhere, hevc makes smaller files"),
         Key(name: "cursor", defaultValue: "big", meaning: "mouse pointer: big (large and smooth), normal or off"),
