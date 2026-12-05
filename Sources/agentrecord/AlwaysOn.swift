@@ -88,7 +88,7 @@ extension RecentFile {
 /// The always-on menu bar item: a record glyph when idle, a red dot and the time while anything records,
 /// and a menu to record, take a screenshot and copy recent files. Cheap: it sleeps until the
 /// sessions folder or the shots list changes, and ticks once a second only while recording.
-final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
+final class AlwaysOn: QuickLookHost, NSApplicationDelegate, NSMenuDelegate {
     static let label = "app.rickai.agentrecord"
 
     private let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
@@ -101,6 +101,11 @@ final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var active: [SessionState] = []
     private var recent: [RecentFile] = []
     private var thumbs: [String: NSImage] = [:]
+    /// Big submenu previews: made while the menu is open, at most one per recent file, dropped when it closes.
+    private var previews: [String: NSImage] = [:]
+    private var previewViews: [String: PreviewItemView] = [:]
+    private var previewRound = 0
+    private let previewQueue = DispatchQueue(label: "agentrecord.menubar.previews", qos: .userInitiated)
     private var tick: Timer?
     private var flashText: String?
     private var flashWork: DispatchWorkItem?
@@ -115,6 +120,7 @@ final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
     // MARK: command
 
     static func command(_ args: [String]) -> Never {
+        if args.contains("--preview-latest") { QuickLookSelfTest.command(args) }
         if args.contains("--install") { install(); exit(0) }
         if args.contains("--uninstall") { uninstall(); exit(0) }
         if let other = MenuBarLink.read() {
@@ -199,7 +205,7 @@ final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
             let newest = RecentFile.load(sessions: all, limit: 8)
             var keep: [String: NSImage] = [:]
             for f in newest {
-                let key = f.url.path + "|\(f.bytes)"
+                let key = f.cacheKey
                 if let t = thumbCache[key] ?? Self.thumbnail(f) { keep[key] = t }
             }
             thumbCache = keep
@@ -214,27 +220,18 @@ final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    /// About 32 points tall, cached by path and size.
+    /// For the list: fits 64 x 40 points, sharp on Retina. Cached by path and size.
     static func thumbnail(_ f: RecentFile) -> NSImage? {
-        var cg: CGImage?
-        if f.isVideo {
-            let gen = AVAssetImageGenerator(asset: AVURLAsset(url: f.url))
-            gen.appliesPreferredTrackTransform = true
-            gen.maximumSize = CGSize(width: 96, height: 64)
-            let done = DispatchSemaphore(value: 0)
-            let t = CMTime(seconds: min(1, max(0, (f.seconds ?? 0) / 2)), preferredTimescale: 600)
-            gen.generateCGImageAsynchronously(for: t) { img, _, _ in cg = img; done.signal() }
-            _ = done.wait(timeout: .now() + 3)
-        } else if let src = CGImageSourceCreateWithURL(f.url as CFURL, nil) {
-            cg = CGImageSourceCreateThumbnailAtIndex(src, 0, [
-                kCGImageSourceCreateThumbnailFromImageAlways: true,
-                kCGImageSourceThumbnailMaxPixelSize: 96,
-                kCGImageSourceCreateThumbnailWithTransform: true,
-            ] as CFDictionary)
-        }
-        guard let cg else { return nil }
-        let h: CGFloat = 20, w = min(36, max(14, h * CGFloat(cg.width) / CGFloat(max(1, cg.height))))
-        return NSImage(cgImage: cg, size: NSSize(width: w, height: h))
+        guard let cg = RecentFile.frame(f, maxPixels: 128) else { return nil }
+        return NSImage(cgImage: cg, size: NSSize(width: cg.width / 2, height: cg.height / 2))
+    }
+
+    /// For the submenu: fits 280 x 175 points.
+    static func preview(_ f: RecentFile) -> NSImage? {
+        let scale = NSScreen.screens.map(\.backingScaleFactor).max() ?? 2
+        let px = Int(PreviewItemView.box.width * scale)
+        guard let cg = RecentFile.frame(f, maxPixels: px) else { return nil }
+        return NSImage(cgImage: cg, size: NSSize(width: CGFloat(cg.width) / scale, height: CGFloat(cg.height) / scale))
     }
 
     // MARK: the icon
@@ -387,32 +384,22 @@ final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
             menu.addItem(none)
         }
         for f in recent {
-            let title = recentTitle(f)
-            let thumb = thumbs[f.url.path + "|\(f.bytes)"] ?? symbol(f.isVideo ? "film" : "photo", "")
-            // Click: copy the file. Hold Option: the same row opens more actions.
-            let copy = NSMenuItem(title: f.url.lastPathComponent, action: #selector(copyFile(_:)), keyEquivalent: "")
-            copy.attributedTitle = title
-            copy.target = self
-            copy.representedObject = f.url
-            copy.image = thumb
-            copy.toolTip = f.url.path
-            copy.keyEquivalentModifierMask = []
-            menu.addItem(copy)
-            let more = NSMenuItem(title: f.url.lastPathComponent, action: nil, keyEquivalent: "")
-            more.attributedTitle = title
-            more.image = thumb
-            more.isAlternate = true
-            more.keyEquivalentModifierMask = [.option]
-            more.submenu = fileMenu(f.url)
-            menu.addItem(more)
+            // Click: Quick Look. Hover: a big preview and the file actions.
+            let row = NSMenuItem(title: f.shortName, action: nil, keyEquivalent: "")
+            let view = RecentRowView(file: f, thumb: thumbs[f.cacheKey])
+            view.onClick = { [weak self] in self?.quickLook(f.url) }
+            row.view = view
+            row.submenu = fileMenu(f)
+            menu.addItem(row)
         }
         if !recent.isEmpty {
             let hint = NSMenuItem(title: "", action: nil, keyEquivalent: "")
-            hint.attributedTitle = NSAttributedString(string: "Click to copy the file · hold ⌥ for more", attributes: [
+            hint.attributedTitle = NSAttributedString(string: "Click to view, ← → for the others · hover for more", attributes: [
                 .font: NSFont.menuFont(ofSize: 11), .foregroundColor: NSColor.tertiaryLabelColor,
             ])
             hint.isEnabled = false
             menu.addItem(hint)
+            loadPreviews()
         }
 
         menu.addItem(.separator())
@@ -425,7 +412,47 @@ final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.addItem(action("Quit agentrecord", #selector(quit), symbol: nil))
     }
 
-    func menuDidClose(_ menu: NSMenu) { statusLine = nil }
+    func menuDidClose(_ menu: NSMenu) {
+        statusLine = nil
+        // The big previews are only for an open menu: let them go.
+        previewRound += 1
+        setRound(previewRound)
+        previews = [:]
+        previewViews = [:]
+    }
+
+    /// Makes the submenu previews in the background, newest first, filling them in as they arrive.
+    private func loadPreviews() {
+        previewRound += 1
+        setRound(previewRound)
+        let round = previewRound
+        let todo = recent.filter { previews[$0.cacheKey] == nil }
+        for f in todo {
+            previewQueue.async { [weak self] in
+                guard let self, self.isCurrent(round) else { return }
+                let img = Self.preview(f)
+                DispatchQueue.main.async {
+                    guard round == self.previewRound, let img else { return }
+                    self.previews[f.cacheKey] = img
+                    self.previewViews[f.cacheKey]?.image = img
+                }
+            }
+        }
+    }
+
+    /// Safe from any thread: a menu that closed meanwhile skips the rest of its previews.
+    private func isCurrent(_ round: Int) -> Bool {
+        roundLock.lock(); defer { roundLock.unlock() }
+        return round == liveRound
+    }
+    private let roundLock = NSLock()
+    private var liveRound = 0                             // previewRound, readable off the main thread
+    private func setRound(_ r: Int) { roundLock.lock(); liveRound = r; roundLock.unlock() }
+
+    private func quickLook(_ url: URL) {
+        let urls = recent.map(\.url)
+        QuickLook.shared.show(urls, start: urls.firstIndex(of: url) ?? 0)
+    }
 
     private func action(_ title: String, _ sel: Selector, symbol name: String?) -> NSMenuItem {
         let i = NSMenuItem(title: title, action: sel, keyEquivalent: "")
@@ -434,24 +461,24 @@ final class AlwaysOn: NSObject, NSApplicationDelegate, NSMenuDelegate {
         return i
     }
 
-    private func recentTitle(_ f: RecentFile) -> NSAttributedString {
-        let t = NSMutableAttributedString(string: f.shortName, attributes: [.font: NSFont.menuFont(ofSize: 13)])
-        t.append(NSAttributedString(string: "   \(f.detail) · \(f.age)", attributes: [
-            .font: NSFont.menuFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
-        ]))
-        return t
-    }
-
-    private func fileMenu(_ url: URL) -> NSMenu {
+    private func fileMenu(_ f: RecentFile) -> NSMenu {
         let m = NSMenu()
         m.autoenablesItems = false
+        let preview = NSMenuItem(title: "Preview", action: nil, keyEquivalent: "")
+        let view = PreviewItemView(isVideo: f.isVideo, image: previews[f.cacheKey])
+        view.onClick = { [weak self] in self?.quickLook(f.url) }
+        preview.view = view
+        previewViews[f.cacheKey] = view
+        m.addItem(preview)
+        m.addItem(.separator())
+        let open = f.defaultAppName.map { "Open in \($0)" } ?? "Open"
         for (title, sel, sym) in [("Copy file", #selector(copyFile(_:)), "doc.on.doc"),
                                   ("Copy path", #selector(copyPath(_:)), "link"),
+                                  (open, #selector(openFile(_:)), "arrow.up.forward.app"),
                                   ("Show in Finder", #selector(showInFinder(_:)), "folder"),
-                                  ("Open", #selector(openFile(_:)), "arrow.up.forward.app"),
                                   ("Move to Trash", #selector(trashFile(_:)), "trash")] {
             let i = action(title, sel, symbol: sym)
-            i.representedObject = url
+            i.representedObject = f.url
             m.addItem(i)
         }
         return m

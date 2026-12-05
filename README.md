@@ -10,8 +10,8 @@ nothing steals focus, and the pointer comes out big and smooth, with a ring on e
 - **Looks edited already:** a large pointer that glides instead of jitters, changes shape like the real one,
   shrinks and rings when you click, and fades out when you stop moving.
 - **Screenshots too:** same targets, same names, one flag to put the image on your clipboard.
-- **Always one click away:** a small menu bar item to record, take a screenshot, and copy any of your last
-  8 files straight into Slack, Messages or Finder.
+- **Always one click away:** a small menu bar item to record, take a screenshot, look at any of your last
+  8 files in Quick Look, and copy them straight into Slack, Messages or Finder.
 - **Sharp text:** every screen pixel by default (3456x2234 on a 16" MacBook Pro), at a constant high quality.
 - **Light:** hardware encoder, about 5% CPU and 50 to 150 MB of memory while recording, ~20 MB for the menu bar item.
 - **Safe with long takes:** if anything crashes, the file stays playable up to its last few seconds.
@@ -78,12 +78,15 @@ menu or from any terminal). Its menu has:
 
 - **Record screen / Stop recording** and **Take screenshot**
 - **Recent:** your last 8 recordings and screenshots with a thumbnail, length or size and age. Click one to
-  copy the file (paste it into Finder, Slack, Messages, WhatsApp). Hold ⌥ for Copy path, Show in Finder,
-  Open and Move to Trash.
+  see it in Quick Look (videos play, screenshots show full size; ← → flip through the others, Esc closes).
+  Hover one for a big preview and Copy file (paste it into Finder, Slack, Messages, WhatsApp), Copy path,
+  Open in Preview or QuickTime, Show in Finder and Move to Trash.
 - **Settings** with checkmarks: quality, frame rate, codec, system sound, microphone, pointer style,
   clicks, and the folder recordings go to.
 
 It starts at login. `agentrecord menubar --uninstall` removes it, `agentrecord menubar --install` brings it back.
+`agentrecord menubar --preview-latest` checks that Quick Look works: it shows your newest file for a moment
+without taking focus, then prints what happened.
 You see the icon, but your recordings and screenshots don't: agentrecord paints over its spot. macOS also
 shows its own purple screen-recording indicator, which no app can hide.
 

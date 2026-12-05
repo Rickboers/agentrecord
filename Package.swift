@@ -14,6 +14,7 @@ let package = Package(
                 .linkedFramework("CoreMedia"),
                 .linkedFramework("VideoToolbox"),
                 .linkedFramework("AppKit"),
+                .linkedFramework("Quartz"),
             ]
         )
     ]

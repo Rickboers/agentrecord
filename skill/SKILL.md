@@ -74,7 +74,8 @@ A window on another Space or minimized can't be captured; the error says so.
 ## Recent files
 
 `agentrecord recent [N] [--json]` lists the newest recordings and screenshots. The menu bar item shows
-the same list; a click there copies the file.
+the same list; a click there opens the file in Quick Look, and hovering shows a preview with Copy file,
+Copy path, Open, Show in Finder and Move to Trash.
 
 ## Rules
 
