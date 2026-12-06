@@ -175,6 +175,9 @@ final class AlwaysOn: QuickLookHost, NSApplicationDelegate, NSMenuDelegate {
 
     func applicationWillTerminate(_ note: Notification) {
         if let l = MenuBarLink.readRaw(), l.pid == getpid() { try? FileManager.default.removeItem(at: MenuBarLink.file) }
+        // Only the menu's own Quit is a real "stay off". When macOS quits us (for example
+        // "Quit & Reopen" after you grant Screen Recording), exit non-zero so launchd brings us back.
+        if !userQuit { exit(75) }
     }
 
     // MARK: watching
@@ -673,7 +676,19 @@ final class AlwaysOn: QuickLookHost, NSApplicationDelegate, NSMenuDelegate {
         }
     }
 
-    @objc private func quit() { NSApp.terminate(nil) }
+    private var userQuit = false
+    @objc private func quit() { userQuit = true; NSApp.terminate(nil) }
+
+    /// Opening AgentRecord.app (Finder, Spotlight, or macOS's "Reopen") starts the menu bar item.
+    static func openedAsApp() -> Never {
+        if FileManager.default.fileExists(atPath: plistURL.path) {
+            let domain = "gui/\(getuid())"
+            launchctl(["bootstrap", domain, plistURL.path])   // fails harmlessly when already loaded
+            launchctl(["kickstart", "\(domain)/\(label)"])     // no-op when already running
+            exit(0)
+        }
+        command([])
+    }
 
     // MARK: login item (LaunchAgent)
 
@@ -703,7 +718,7 @@ final class AlwaysOn: QuickLookHost, NSApplicationDelegate, NSMenuDelegate {
             "Label": label,
             "ProgramArguments": [exe, "menubar"],
             "RunAtLoad": true,
-            "KeepAlive": ["SuccessfulExit": false],   // back after a crash, stays off after Quit
+            "KeepAlive": ["SuccessfulExit": false],   // back after a crash or a system quit, stays off after the menu's Quit
             "ThrottleInterval": 10,                   // a crash loop can't make the icon flicker
             "LimitLoadToSessionType": "Aqua",
             "ProcessType": "Interactive",

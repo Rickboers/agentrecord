@@ -6,7 +6,9 @@ import CoreGraphics
 setvbuf(stdout, nil, _IOLBF, 0)
 
 let args = Array(CommandLine.arguments.dropFirst())
-let command = args.first ?? "help"
+// No arguments and no terminal: the app was opened from Finder, Spotlight or macOS's "Reopen".
+let openedAsApp = args.isEmpty && isatty(STDIN_FILENO) == 0 && isatty(STDOUT_FILENO) == 0
+let command = openedAsApp ? "open-app" : (args.first ?? "help")
 let rest = Array(args.dropFirst())
 
 func fail(_ message: String, code: Int32 = 1) -> Never {
@@ -457,6 +459,8 @@ case "recent":
     RecentFile.command(rest)
 case "menubar":
     AlwaysOn.command(rest)
+case "open-app":
+    AlwaysOn.openedAsApp()
 case "stop":
     stopCommand(rest)
 case "status":
